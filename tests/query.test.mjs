@@ -15,6 +15,13 @@ test('psychube amplification and material sources come from the offline snapshot
   assert.match(query('物品 Rhine Gold').text, /来源 .*Craft in the Wilderness/)
 })
 
+test('numeric character names take priority over implicit rarity filters', () => {
+  assert.equal(query('角色 6').text, query('角色 10064').text)
+  assert.equal(query('arcanist 37').text, query('角色 10060').text)
+  assert.deepEqual(query('角色 6星'), query('角色 六星'))
+  assert.deepEqual(query('角色 6 木'), query('角色 六星 木'))
+})
+
 test('combined filters and explicit pages', () => {
   const page = query('角色 六星 木')
   assert.ok(page.state.ids.length > 1)
