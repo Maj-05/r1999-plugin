@@ -1,11 +1,12 @@
 import { rulePrefix } from '../lib/constants.mjs'
-import { query, detail, pageResult } from '../lib/query.mjs'
+import { query, detail, pageResult, size } from '../lib/query.mjs'
 import { rememberSelect, peekSelect, clearSelect } from '../lib/selection.mjs'
 
 export class R1999Query extends plugin {
   constructor() {
     super({ name: '[r1999]图鉴', dsc: '重返未来1999图鉴查询', event: 'message', priority: 500, rule: [
       { reg: '^' + rulePrefix + '(?:(?:角色|人物|arcanist|心相|psychube|物品|item).*|(?:图鉴状态|状态)\\s*)$', fnc: 'lookup' },
+      { reg: '^[#/]r?1999\\s*技能.*$', fnc: 'lookup' },
       { reg: '^[#/](?:r?1999)\\s*(?:帮助)?$', fnc: 'lookup' },
       { reg: '^' + rulePrefix + '(下一页|上一页|[1-9]\\d*)\\s*$|^[1-9]\\d*$', fnc: 'navigate' }
     ] })
@@ -34,7 +35,9 @@ export class R1999Query extends plugin {
     if (!state) return false
     const cmd = this.command()
     if (/^\d+$/.test(cmd)) {
-      const id = state.ids[Number(cmd) - 1]
+      const index = Number(cmd) - 1
+      if (index < (state.page - 1) * size || index >= state.page * size) return this.reply('请回复当前页显示的序号')
+      const id = state.ids[index]
       return this.reply(id == null ? '序号超出范围' : detail(state.kind, id))
     }
     return this.send(pageResult(state, state.page + (cmd === '下一页' ? 1 : -1)))

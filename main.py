@@ -1,6 +1,9 @@
 """重返未来：1999 离线图鉴的 AstrBot 入口。"""
 import asyncio
 import json
+import re
+from collections import OrderedDict
+from time import monotonic
 from pathlib import Path
 
 from astrbot.api import logger
@@ -14,22 +17,48 @@ class R1999Plugin(Star):
         self.cli = Path(__file__).resolve().parent / "lib" / "cli.mjs"
         self.slots = asyncio.Semaphore(2)
 
-    async def lookup(self, command):
+        self.sessions = OrderedDict()
+        # Serialize commands from the same chat participant without unbounded locks.
+        self.locks = [asyncio.Lock() for _ in range(32)]
+
+    async def lookup(self, command, key=None):
+        async with self.locks[hash(key) % len(self.locks)]:
+            now = monotonic()
+            while self.sessions and next(iter(self.sessions.values()))[0] <= now:
+                self.sessions.popitem(last=False)
+            request = {"command": command}
+            navigating = re.fullmatch(r"[0-9]+|上一页|下一页", command)
+            if navigating:
+                if key not in self.sessions:
+                    return "没有有效列表，请先查询，例如 /r1999 角色 六星。"
+                request["state"] = self.sessions[key][1]
+
+            result = await self._run(request)
+            text = result["text"]
+            if not navigating or result.get("state"):
+                self.sessions.pop(key, None)
+            if result.get("state"):
+                if key:
+                    self.sessions[key] = (monotonic() + 300, result["state"])
+                    if len(self.sessions) > 512:
+                        self.sessions.popitem(last=False)
+                    text += "\n5 分钟内可用 /r1999 下一页、/r1999 上一页 或 /r1999 本页显示的序号。"
+                else:
+                    text += "\n在查询末尾加「第2页」翻页，或按 ID 查询详情。"
+            return text
+
+    async def _run(self, request):
         async with self.slots:
             child = await asyncio.create_subprocess_exec(
                 "node", str(self.cli), stdin=asyncio.subprocess.PIPE,
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
             )
             try:
-                payload = json.dumps({"command": command}).encode()
+                payload = json.dumps(request).encode()
                 stdout, stderr = await child.communicate(payload)
                 if child.returncode:
                     raise RuntimeError(stderr.decode(errors="replace")[:1000])
-                result = json.loads(stdout)
-                text = result["text"]
-                if result.get("state"):
-                    text += "\n在查询末尾加「第2页」翻页，或按 ID 查询详情。"
-                return text
+                return json.loads(stdout)
             finally:
                 if child.returncode is None:
                     try:
@@ -47,7 +76,11 @@ class R1999Plugin(Star):
             yield event.plain_result("查询过长，请限制在 256 字以内。")
             return
         try:
-            text = await asyncio.wait_for(self.lookup(command), timeout=12)
+            origin = getattr(event, "unified_msg_origin", None)
+            sender = getattr(event, "get_sender_id", lambda: None)()
+            group = getattr(event, "get_group_id", lambda: None)()
+            key = (origin, group, sender) if origin and sender else None
+            text = await asyncio.wait_for(self.lookup(command, key), timeout=12)
         except FileNotFoundError:
             text = "请在 AstrBot 所在的运行环境安装 Node.js 20 或更高版本。"
         except asyncio.TimeoutError:
