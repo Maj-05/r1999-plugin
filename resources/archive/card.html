@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=800">
+<style>
+*{box-sizing:border-box}body{margin:0;width:800px;background:#1e3938;color:#283b34;font:21px/1.6 "Microsoft YaHei",sans-serif}
+#container{padding:22px;background:repeating-linear-gradient(115deg,#203b38 0 5px,#23403b 5px 6px)}
+article{background:radial-gradient(ellipse at 93% 0%,#e0d1ac66,transparent 48%),#f7f1de;border:1px solid #bfad7d;padding:28px 38px 20px;overflow-wrap:anywhere}
+header,footer{display:flex;justify-content:space-between;align-items:center;font:600 15px Georgia,serif;letter-spacing:3px}
+header{border-bottom:4px double #99855d;padding-bottom:16px}
+header b{font:italic bold 27px Georgia;color:#954326;letter-spacing:2px}
+h1{font:700 34px/1.4 "Songti SC",SimSun,serif;margin:24px 0 16px}
+p{margin:5px 0}.section{margin:20px 0 10px;padding:6px 12px;background:#254a44;color:#fff8de;border-left:6px solid #bb904d;font-weight:bold}
+.meta{padding:8px 12px;border-block:1px solid #c4b693;color:#87452c;background:#ebe3cb}
+.tier{padding-left:3em;text-indent:-3em;border-bottom:1px dotted #c8bda4;padding-bottom:5px}
+.tier:first-letter{font-weight:bold;color:#974427}
+footer{margin-top:24px;border-top:1px solid #99855d;padding-top:16px;color:#78633d;letter-spacing:1px}
+</style></head><body>
+<div id="container"><article>
+<header><span>◆　重返未来：1999</span><b>R / 1999</b></header>
+<h1>{{title}}</h1>
+{{each lines line}}<p class="{{line.kind}}">{{line.text}}</p>{{/each}}
+<footer><span>TIMEKEEPER　 /　 ARCHIVE</span><span>MAJ–05　◆</span></footer>
+</article></div></body></html>
