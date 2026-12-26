@@ -1,0 +1,48 @@
+name: Publish versioned plugin
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: |
+          node --test
+          mkdir dist
+          git archive --format=zip -o dist/astrbot_plugin_r1999.zip HEAD main.py metadata.yaml lib resources package.json LICENSE
+          git archive --format=zip -o dist/r1999-plugin.zip HEAD
+          cd dist
+          for f in *.zip; do unzip -tq "$f"; done
+          sha256sum *.zip > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: dist/
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: dist
+      - name: Publish v0.3.0 only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(jq -r .version package.json)" = 0.3.0 || exit 0
+          gh release create v0.3.0 dist/*.zip dist/SHA256SUMS.txt --target "$GITHUB_SHA" --title 'Reverse: 1999 v0.3.0' --notes '角色对比、技能与仪式检索、AstrBot 会话翻页选卡。'
