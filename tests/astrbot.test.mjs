@@ -26,9 +26,16 @@ async def run():
         e = types.SimpleNamespace(
             get_message_str=lambda: '/r1999 ' + cmd,
             unified_msg_origin=origin, get_sender_id=lambda: sender,
-            get_group_id=lambda: group, plain_result=str)
+            get_group_id=lambda: group, plain_result=str, image_result=lambda url: "card:" + url)
         return [r async for r in bot.guide(e)][0]
-    assert '第 1/' in await send('角色 六星')
+    async def render(template, data):
+        assert "槲寄生" in data["title"] and data["lines"]
+        assert "{{ title | e }}" in template and "{{each" not in template
+        return "ok"
+    assert "ID 10001" in await send("图片 角色 槲寄生")
+    bot.html_render = render
+    assert "card:ok" == await send("图片 角色 槲寄生")
+    assert "第 1/" in await send("角色 六星")
     assert '第一页' in await send('上一页')
     assert '没有有效列表' in await send('1', sender='2')
     assert '没有有效列表' in await send('下一页', group='b')

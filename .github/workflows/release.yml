@@ -40,9 +40,9 @@ jobs:
         with:
           name: packages
           path: dist
-      - name: Publish v0.3.0 only
+      - name: Publish v0.4.0 only
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$(jq -r .version package.json)" = 0.3.0 || exit 0
-          gh release create v0.3.0 dist/*.zip dist/SHA256SUMS.txt --target "$GITHUB_SHA" --title 'Reverse: 1999 v0.3.0' --notes '角色对比、技能与仪式检索、AstrBot 会话翻页选卡。'
+          test "$(jq -r .version package.json)" = 0.4.0 || exit 0
+          gh release create v0.4.0 dist/*.zip dist/SHA256SUMS.txt --target "$GITHUB_SHA" --title 'Reverse: 1999 v0.4.0' --notes '新增角色和心相多条件筛选、可选图鉴图片。'
