@@ -5,6 +5,7 @@ import re
 from collections import OrderedDict
 from time import monotonic
 from pathlib import Path
+from weakref import WeakValueDictionary
 
 from astrbot.api import logger
 from astrbot.api.event import AstrMessageEvent, filter
@@ -43,33 +44,32 @@ class R1999Plugin(Star):
         self.renders = asyncio.Semaphore(2)
         self.sessions = OrderedDict()
         # Serialize commands from the same chat participant without unbounded locks.
-        self.locks = [asyncio.Lock() for _ in range(32)]
+        self.locks = WeakValueDictionary()
 
     async def lookup(self, command, key=None):
-        async with self.locks[hash(key) % len(self.locks)]:
-            now = monotonic()
-            while self.sessions and next(iter(self.sessions.values()))[0] <= now:
-                self.sessions.popitem(last=False)
-            request = {"command": command}
-            navigating = re.fullmatch(r"[0-9]+|上一页|下一页", command)
-            if navigating:
-                if key not in self.sessions:
-                    return "没有有效列表，请先查询，例如 /r1999 角色 六星。"
-                request["state"] = self.sessions[key][1]
+        now = monotonic()
+        while self.sessions and next(iter(self.sessions.values()))[0] <= now:
+            self.sessions.popitem(last=False)
+        request = {"command": command}
+        navigating = re.fullmatch(r"[0-9]+|上一页|下一页", command)
+        if navigating:
+            if key not in self.sessions:
+                return "没有有效列表，请先查询，例如 /r1999 角色 六星。"
+            request["state"] = self.sessions[key][1]
 
-            result = await self._run(request)
-            text = result["text"]
-            if not navigating or result.get("state"):
-                self.sessions.pop(key, None)
-            if result.get("state"):
-                if key:
-                    self.sessions[key] = (monotonic() + 300, result["state"])
-                    if len(self.sessions) > 512:
-                        self.sessions.popitem(last=False)
-                    text += "\n5 分钟内可用 /r1999 下一页、/r1999 上一页 或 /r1999 本页显示的序号。"
-                else:
-                    text += "\n在查询末尾加「第2页」翻页，或按 ID 查询详情。"
-            return text
+        result = await self._run(request)
+        text = result["text"]
+        if not navigating or result.get("state"):
+            self.sessions.pop(key, None)
+        if result.get("state"):
+            if key:
+                self.sessions[key] = (monotonic() + 300, result["state"])
+                if len(self.sessions) > 512:
+                    self.sessions.popitem(last=False)
+                text += "\n5 分钟内可用 /r1999 下一页、/r1999 上一页 或 /r1999 本页显示的序号。"
+            else:
+                text += "\n在查询末尾加「第2页」翻页，或按 ID 查询详情。"
+        return text
 
     async def _run(self, request):
         async with self.slots:
@@ -113,15 +113,11 @@ class R1999Plugin(Star):
             sender = getattr(event, "get_sender_id", lambda: None)()
             group = getattr(event, "get_group_id", lambda: None)()
             key = (origin, group, sender) if origin and sender else None
-            text = await asyncio.wait_for(self.lookup(command, key), timeout=12)
-            if image and len(text) <= 2400 and len(text.splitlines()) <= 60:
-                try:
-                    url = await asyncio.wait_for(self._render(text.splitlines()), timeout=12)
-                    if url:
-                        yield event.image_result(url)
-                        return
-                except Exception as exc:
-                    logger.error(f"r1999 图片不可用，返回文字: {type(exc).__name__}")
+            lock = self.locks.setdefault(key, asyncio.Lock())
+            async with lock:
+                result = await self._response(event, command, key, image)
+            yield result
+            return
         except FileNotFoundError:
             text = "请在 AstrBot 所在的运行环境安装 Node.js 20 或更高版本。"
         except asyncio.TimeoutError:
@@ -130,3 +126,14 @@ class R1999Plugin(Star):
             logger.error(f"r1999 查询失败: {error}")
             text = "图鉴读取失败，请检查插件安装是否完整。"
         yield event.plain_result(text)
+
+    async def _response(self, event, command, key, image):
+        text = await asyncio.wait_for(self.lookup(command, key), timeout=12)
+        if image and len(text) <= 2400 and len(text.splitlines()) <= 60:
+            try:
+                url = await asyncio.wait_for(self._render(text.splitlines()), timeout=12)
+                if url:
+                    return event.image_result(url)
+            except Exception as exc:
+                logger.error(f"r1999 图片不可用，返回文字: {type(exc).__name__}")
+        return event.plain_result(text)

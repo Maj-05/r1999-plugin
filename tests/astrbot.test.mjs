@@ -55,6 +55,37 @@ async def run():
     assert '没有有效列表' in await send('8')
     assert '第2页' in await send('角色 六星', sender=None)
     assert '没有有效列表' in await send('1', sender=None)
+    started, release = asyncio.Event(), asyncio.Event()
+    async def delayed(template, data):
+        started.set()
+        await release.wait()
+        return data["lines"][0]["text"]
+    bot.html_render = delayed
+    output = []
+    async def record(cmd):
+        output.append(await send(cmd))
+    image = asyncio.create_task(record("图片 角色 六星"))
+    await started.wait()
+    text = asyncio.create_task(record("心相筛选 ATK"))
+    try:
+        await send("角色 六星", group="other")
+        assert "ID 10001" in await send("1", group="other")
+    finally:
+        release.set()
+    await asyncio.gather(image, text)
+    output.append(await send("1"))
+    ids = [re.search(r"ID (\d+)", msg)[1] for msg in output]
+    assert ids == ["10001", "28", "28"], ids
+    page = await send("图片 下一页")
+    assert page.startswith("card:8.")
+    assert re.search(r"ID \d+", page)[0] in await send("8")
+    async def broken(template, data):
+        raise RuntimeError("render failed")
+    bot.html_render = broken
+    assert "ID 28" in await send("图片 心相筛选 ATK")
+    assert "ID 28" in await send("1")
+    assert "ID 10001" in await send("角色 10001")
+    assert "没有有效列表" in await send("1")
 asyncio.run(run())
 `
   const run = spawnSync(python, [...prefix, '-B', '-c', code], {
