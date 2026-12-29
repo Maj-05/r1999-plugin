@@ -3,6 +3,9 @@ import { rulePrefix } from '../lib/constants.mjs'
 import { query, detail, pageResult, size } from '../lib/query.mjs'
 import { rememberSelect, peekSelect, clearSelect } from '../lib/selection.mjs'
 
+// Only retain a session while it has outstanding replies.
+const pending = new Map()
+
 export class R1999Query extends plugin {
   constructor() {
     super({ name: '[r1999]图鉴', dsc: '重返未来1999图鉴查询', event: 'message', priority: 500, rule: [
@@ -20,31 +23,56 @@ export class R1999Query extends plugin {
   command() {
     return String(this.e.msg).replace(/^[#/](?:r?1999)?\s*/i, '').trim()
   }
-  async lookup() {
+  lookup() {
     const command = this.command()
     const image = command.startsWith('图片')
-    const result = query(image ? command.slice(2).trim() : command)
-    clearSelect(...this.keys())
-    return this.send(result, image)
+    const term = image ? command.slice(2).trim() : command
+    if (image && /^(上一页|下一页|[1-9]\d*)$/.test(term)) return this.queueNavigation(term, true)
+    return this.enqueue(() => {
+      const result = query(term)
+      return this.send(result, image, true)
+    })
   }
-  async send(result, image = false) {
+  async enqueue(task) {
+    const key = JSON.stringify(this.keys())
+    const previous = pending.get(key)
+    const current = (previous ?? Promise.resolve()).then(task, task)
+    pending.set(key, current)
+    try {
+      return await current
+    } finally {
+      if (pending.get(key) === current) pending.delete(key)
+    }
+  }
+  async send(result, image, replace = false) {
     if (result.state) {
-      rememberSelect(...this.keys(), result.state)
       result.text += '\n回复显示的序号看详情，或发送 #1999下一页 / #1999上一页。'
     }
-    if (image && await renderCard(this.e, result.text)) return true
-    return this.reply(result.text)
+    const sent = image && await renderCard(this.e, result.text) ? true : await this.reply(result.text)
+    if (sent !== false) {
+      if (result.state) rememberSelect(...this.keys(), result.state)
+      else if (replace) clearSelect(...this.keys())
+    }
+    return sent
   }
-  async navigate() {
+  navigate() {
+    return this.queueNavigation(this.command(), false)
+  }
+  queueNavigation(cmd, image) {
+    return this.enqueue(() => this.select(cmd, image))
+  }
+  select(cmd, image) {
     const state = peekSelect(...this.keys())
-    if (!state) return false
-    const cmd = this.command()
+    if (!state) return image ? this.reply('没有有效列表，请先查询。') : false
     if (/^\d+$/.test(cmd)) {
       const index = Number(cmd) - 1
       if (index < (state.page - 1) * size || index >= state.page * size) return this.reply('请回复当前页显示的序号')
       const id = state.ids[index]
-      return this.reply(id == null ? '序号超出范围' : detail(state.kind, id))
+      return this.send({ text: id == null ? '序号超出范围' : detail(state.kind, id) }, image)
     }
-    return this.send(pageResult(state, state.page + (cmd === '下一页' ? 1 : -1)))
+    const page = state.page + (cmd === '下一页' ? 1 : -1)
+    if (page < 1) return this.reply('已是第一页。')
+    if ((page - 1) * size >= state.ids.length) return this.reply('已是最后一页。')
+    return this.send(pageResult(state, page), image)
   }
 }

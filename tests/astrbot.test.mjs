@@ -22,12 +22,14 @@ star.Star, star.Context = Star, object
 Plugin = runpy.run_path("main.py")["R1999Plugin"]
 async def run():
     bot = Plugin(None)
-    async def send(cmd, sender='1', origin='qq', group='a'):
+    def stream(cmd, sender='1', origin='qq', group='a'):
         e = types.SimpleNamespace(
             get_message_str=lambda: '/r1999 ' + cmd,
             unified_msg_origin=origin, get_sender_id=lambda: sender,
             get_group_id=lambda: group, plain_result=str, image_result=lambda url: "card:" + url)
-        return [r async for r in bot.guide(e)][0]
+        return bot.guide(e)
+    async def send(*args, **kwargs):
+        return [r async for r in stream(*args, **kwargs)][0]
     async def render(template, data):
         assert "槲寄生" in data["title"] and data["lines"]
         assert "{{ title | e }}" in template and "{{each" not in template
@@ -55,6 +57,55 @@ async def run():
     assert '没有有效列表' in await send('8')
     assert '第2页' in await send('角色 六星', sender=None)
     assert '没有有效列表' in await send('1', sender=None)
+    started, release = asyncio.Event(), asyncio.Event()
+    async def delayed(template, data):
+        started.set()
+        await release.wait()
+        return data["lines"][0]["text"]
+    bot.html_render = delayed
+    output = []
+    async def record(cmd):
+        output.append(await send(cmd))
+    image = asyncio.create_task(record("图片 角色 六星"))
+    await started.wait()
+    text = asyncio.create_task(record("心相筛选 ATK"))
+    try:
+        await send("角色 六星", group="other")
+        assert "ID 10001" in await send("1", group="other")
+    finally:
+        release.set()
+    await asyncio.gather(image, text)
+    output.append(await send("1"))
+    ids = [re.search(r"ID (\d+)", msg)[1] for msg in output]
+    assert ids == ["10001", "28", "28"], ids
+    page = await send("图片 下一页")
+    assert page.startswith("card:8.")
+    assert re.search(r"ID \d+", page)[0] in await send("8")
+    async def broken(template, data):
+        raise RuntimeError("render failed")
+    bot.html_render = broken
+    assert "ID 28" in await send("图片 心相筛选 ATK")
+    assert "ID 28" in await send("1")
+    assert "ID 10001" in await send("角色 10001")
+    assert "没有有效列表" in await send("1")
+    await send("角色 六星")
+    failed = stream("心相筛选 ATK")
+    assert "ID 28" in await failed.__anext__()
+    waiting = asyncio.create_task(send("1"))
+    await asyncio.sleep(0)
+    assert not waiting.done()
+    try:
+        await failed.athrow(OSError("send failed"))
+    except OSError:
+        pass
+    else:
+        raise AssertionError("send failure swallowed")
+    assert "ID 10001" in await waiting
+    cancelled = stream("下一页")
+    assert "第 2/" in await cancelled.__anext__()
+    await cancelled.aclose()
+    assert "ID 10001" in await send("1")
+    assert not any(lock.locked() for lock in bot.locks.values())
 asyncio.run(run())
 `
   const run = spawnSync(python, [...prefix, '-B', '-c', code], {
