@@ -1,0 +1,21 @@
+{
+  "windbow27/kornblume": {
+    "revision": "665aba6b1c7f1df67415388e8b7d0bfe55f1f57d",
+    "region": "英文资料（实装标记仅限英文源）",
+    "sha256": {
+      "arcanists.json": "d47ea2e084f650888cfea2cd6d765e1889c851e6db72f93d0630afa2c3d5bc79",
+      "items.json": "e486ecce4d9f482b1ce16ce0390a05226bfebaea68fbc44a5d52339417dea004",
+      "psychubes.json": "cf369cc139158dee828c694d7f778c4b5db0872d539139b270c2683707c88d45"
+    }
+  },
+  "St-Pavlov-Foundation/re1999-data": {
+    "revision": "36d5ec1c98a6b0ad0bf790fdd82488d8b20fcef8",
+    "region": "中国大陆简体中文资料",
+    "sha256": {
+      "character.json": "6e5a56f21161346c7d38f0b9d2dcb1d977477db2c1ddcad3a081fca84bcefd89",
+      "skill.json": "1de640d28fc3191afbb2b3344f9437a2433d775279d8987571534d8c03174727",
+      "skill_effect.json": "0aba0f02dcc9469eb8de93a9142ed448acb6cade20591b8a8a1f40f8d30fb57f",
+      "character_battle_tag.json": "b85fded1040528ddf9c0a4a6c5514090fb8eea063a33d4be8e0cbd797b1e9c95"
+    }
+  }
+}

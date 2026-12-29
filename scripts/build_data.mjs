@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,8 +7,11 @@ const ROOT = path.resolve(__dirname, '..');
 const DATA = path.join(ROOT, 'data');
 const OUT = path.join(ROOT, 'resources', 'data');
 const AFFLATUS_CN = { Beast: '兽', Star: '星', Mineral: '岩', Plant: '木', Intellect: '智', Spirit: '灵' };
+const hashes = {}
 function readJSON(p) {
-  const rows = JSON.parse(fs.readFileSync(p, 'utf8'))
+  const raw = fs.readFileSync(p)
+  hashes[path.basename(p)] = createHash('sha256').update(raw).digest('hex')
+  const rows = JSON.parse(raw.toString('utf8'))
   if (!Array.isArray(rows) || !rows.length || rows.some(row => !row || typeof row !== 'object')) {
     throw new Error('构建源无效，保留现有快照 ' + p)
   }
@@ -87,9 +91,15 @@ for (const [name, rows] of Object.entries({characters, psychubes, items: itemsOu
         })) throw new Error('快照缺失记录或中文关联 ' + name + ' ' + old.id)
   }
 }
+const sources = JSON.parse(fs.readFileSync(path.join(__dirname, 'sources.json'), 'utf8'))
+for (const source of Object.values(sources)) {
+  for (const [file, digest] of Object.entries(source.sha256)) {
+    if (hashes[file] !== digest) throw new Error('来源版本不符，请核对修订与校验值 ' + file)
+  }
+}
 fs.mkdirSync(OUT, { recursive: true });
 fs.writeFileSync(path.join(OUT, 'characters.json'), JSON.stringify(characters));
 fs.writeFileSync(path.join(OUT, 'psychubes.json'), JSON.stringify(psychubes));
 fs.writeFileSync(path.join(OUT, 'items.json'), JSON.stringify(itemsOut));
-fs.writeFileSync(path.join(OUT, 'meta.json'), JSON.stringify({ builtAt: new Date().toISOString(), sourceVersion: 'kornblume-raw' }));
+fs.writeFileSync(path.join(OUT, 'meta.json'), JSON.stringify({ builtAt: new Date().toISOString(), sourceVersion: 'kornblume-raw', sources }));
 console.log('build done: characters=' + characters.length + ' psychubes=' + psychubes.length + ' items=' + itemsOut.length);

@@ -49,3 +49,9 @@
 ## 数据来源
 
 英文资料来自 [kornblume](https://github.com/windbow27/kornblume)，中文技能和效果来自 [re1999-data](https://github.com/St-Pavlov-Foundation/re1999-data)。从现有本地数据重建可运行 `node scripts/build_data.mjs`，运行回归测试使用 `npm test`。
+
+### v0.4.2 快照与重建
+
+142 个角色中 132 个按英文名匹配中文资料。爱丝琳、诺格青枝、波泽蒂在英文源标为未实装，不能据此判断本地区开放情况。诺格青枝缺技能与仪式名称，编号和效果仅供参考。数字名 6 仍可直接查询，未强行合并英文名不同的记录。
+
+重建前按 `scripts/sources.json` 的提交和 SHA256 从 kornblume 的 `public/data/` 取三份英文表，从 re1999-data 的 `data/json/` 取四份中文表，原样放在插件根目录的 `data/` 下。刷新时先在副本核对变更，再同步修订号和校验值。缺表、校验不符或丢失旧 ID 时构建会停止。日常离线查询只读取随包附带的快照。
