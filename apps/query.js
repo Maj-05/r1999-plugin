@@ -30,8 +30,7 @@ export class R1999Query extends plugin {
     if (image && /^(上一页|下一页|[1-9]\d*)$/.test(term)) return this.queueNavigation(term, true)
     return this.enqueue(() => {
       const result = query(term)
-      clearSelect(...this.keys())
-      return this.send(result, image)
+      return this.send(result, image, true)
     })
   }
   async enqueue(task) {
@@ -45,13 +44,16 @@ export class R1999Query extends plugin {
       if (pending.get(key) === current) pending.delete(key)
     }
   }
-  async send(result, image = false) {
+  async send(result, image, replace = false) {
     if (result.state) {
-      rememberSelect(...this.keys(), result.state)
       result.text += '\n回复显示的序号看详情，或发送 #1999下一页 / #1999上一页。'
     }
-    if (image && await renderCard(this.e, result.text)) return true
-    return this.reply(result.text)
+    const sent = image && await renderCard(this.e, result.text) ? true : await this.reply(result.text)
+    if (sent !== false) {
+      if (result.state) rememberSelect(...this.keys(), result.state)
+      else if (replace) clearSelect(...this.keys())
+    }
+    return sent
   }
   navigate() {
     return this.queueNavigation(this.command(), false)

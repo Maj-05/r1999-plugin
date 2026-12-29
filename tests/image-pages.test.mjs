@@ -34,10 +34,10 @@ for (const term of ['角色筛选 六星 木', '心相筛选 六星']) {
   })
 }
 
-function dispatch(cmd, render, group_id = 'a') {
+function dispatch(cmd, render, group_id = 'a', reply = text => text) {
   const bot = new R1999Query()
   bot.e = { msg: '#1999 ' + cmd, user_id: 'shared', group_id, runtime: { render } }
-  bot.reply = text => text
+  bot.reply = reply
   const rule = bot.rule.find(r => new RegExp(r.reg).test(bot.e.msg))
   return bot[rule.fnc]()
 }
@@ -72,4 +72,16 @@ test('failed render falls back to text and direct ID resets selection', async ()
   assert.match(await dispatch('图片 1', () => false), /ID 28/)
   assert.match(await dispatch('图片 角色 10001', () => false), /ID 10001/)
   assert.equal(await dispatch('1'), false)
+})
+
+test('failed sends preserve the visible list and release queued commands', async () => {
+  await dispatch('角色 六星')
+  const failed = dispatch('图片 心相筛选 ATK', () => false, 'a', async () => { throw Error('offline') })
+  const next = dispatch('1')
+  await assert.rejects(failed, /offline/)
+  assert.match(await next, /ID 10001/)
+  for (const cmd of ['下一页', '心相 28']) {
+    assert.equal(await dispatch(cmd, null, 'a', () => false), false)
+    assert.match(await dispatch('1'), /ID 10001/)
+  }
 })
