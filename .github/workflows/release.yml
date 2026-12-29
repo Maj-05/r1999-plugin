@@ -40,9 +40,9 @@ jobs:
         with:
           name: packages
           path: dist
-      - name: Publish v0.4.1 only
+      - name: Publish v0.4.2 only
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$(jq -r .version package.json)" = 0.4.1 || exit 0
-          gh release create v0.4.1 dist/*.zip dist/SHA256SUMS.txt --target "$GITHUB_SHA" --title 'Reverse: 1999 v0.4.1' --notes '修复云崽图片翻页与序号选择，按会话协调双平台图文回复顺序。'
+          test "$(jq -r .version package.json)" = 0.4.2 || exit 0
+          gh release create v0.4.2 dist/*.zip dist/SHA256SUMS.txt --target "$GITHUB_SHA" --title 'Reverse: 1999 v0.4.2' --notes '更新至 142 个角色，标注英文源实装范围，构建缺源时保留旧快照。'

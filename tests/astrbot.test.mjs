@@ -35,6 +35,10 @@ async def run():
         assert "{{ title | e }}" in template and "{{each" not in template
         return "ok"
     assert "ID 10001" in await send("图片 角色 槲寄生")
+    assert "ID 10064" in await send("角色 6")
+    for name, skill in [("爱丝琳","请勿回头"), ("诺格青枝","技能名称不完整"), ("波泽蒂","泥浆调和")]:
+        result = await send("角色 " + name)
+        assert "英文源标记：未实装" in result and skill in result and "3阶 " in result
     bot.html_render = render
     assert "card:ok" == await send("图片 角色 槲寄生")
     assert "第 1/" in await send("角色 六星")

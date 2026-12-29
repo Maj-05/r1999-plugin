@@ -85,3 +85,16 @@ test('failed sends preserve the visible list and release queued commands', async
     assert.match(await dispatch('1'), /ID 10001/)
   }
 })
+
+test('offline bilingual snapshot identifies the English release scope', async () => {
+  for (const [name, id, skill] of [['爱丝琳',10141,'请勿回头'], ['诺格青枝',10142,'技能名称不完整'], ['波泽蒂',10143,'泥浆调和']]) {
+    const text = await dispatch('角色 ' + name)
+    assert.equal(text, query('角色 ' + id).text)
+    assert.match(text, /英文源标记：未实装/)
+    assert.ok(text.includes(skill))
+    assert.match(text, /3阶 .+/)
+    assert.match(text, /至终的仪式/)
+  }
+  assert.match(await dispatch('角色 6'), /ID 10064/)
+  assert.match(await dispatch('角色 10001'), /风入林/)
+})
